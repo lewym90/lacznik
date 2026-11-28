@@ -28,6 +28,7 @@
 
 ## Stan
 - 1.0.0: pierwsza wersja, serwer zainstalowany przez właściciela.
+- 1.3.2: na Androidzie „Pobierz” pobiera do Pobranych (wcześniej otwierało systemowe Udostępnij bez opcji zapisu); systemowe Udostępnij tylko na iPhonie, na Androidzie w menu „…” → „Wyślij do innej aplikacji”.
 - 1.3.1: „Pobierz wszystkie” na komputerze zapisuje wszystkie pliki do wybranego folderu naraz (Chrome blokował wiele pobrań po kolei); gdzie się nie da, pobiera po kolei z podpowiedzią „Zezwalaj”.
 - 1.3.0: link dla innych, dołączanie kodem QR, cofnij usunięcie, wersje zgodne JPG/MP4.
 - 1.2.0: zaszyfrowany ZIP (mocny / zgodny ze wszystkimi urządzeniami).

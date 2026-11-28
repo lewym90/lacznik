@@ -1,5 +1,5 @@
 // Łącznik — aplikacja. Bez bibliotek.
-const WERSJA = '1.3.1';
+const WERSJA = '1.3.2';
 const API = (localStorage.getItem('lacznik.api') || 'https://188-68-247-201.sslip.io/lacznik-api').replace(/\/+$/, '');
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
@@ -760,8 +760,9 @@ async function pobierzZgodny(r) {
   } catch (e) { k.remove(); komunikat(`${e.message} Pobieram oryginał.`, 'x', 4000); pobierzLinkiem(r); }
 }
 function pobierzLinkiem(r) { const a = document.createElement('a'); a.href = url(r.plik) + '&pobierz=1'; a.download = r.nazwa; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove(); }
-async function zapisz(rzeczy) {
-  if (navigator.canShare && (iOS || dotyk)) {
+// systemowe „Udostępnij”: na iPhonie to droga do zapisu w Zdjęciach/Plikach, na Androidzie wysyłka do innej aplikacji
+async function udostepnijPliki(rzeczy) {
+  {
     const gotowe = rzeczy.every((r) => bloby.has(r.id));
     try {
       if (!gotowe) komunikat('Przygotowuję…', 'pobierz');
@@ -770,11 +771,17 @@ async function zapisz(rzeczy) {
         return new File([await blob(r)], r.nazwa, { type: r.mime });
       }));
       if (navigator.canShare({ files: pliki })) {
-        try { await navigator.share({ files: pliki }); return; }
-        catch (e) { if (e.name === 'AbortError') return; if (e.name === 'NotAllowedError') { komunikat('Gotowe — stuknij „Zapisz” jeszcze raz', 'ok'); return; } }
+        try { await navigator.share({ files: pliki }); return true; }
+        catch (e) { if (e.name === 'AbortError') return true; if (e.name === 'NotAllowedError') { komunikat(`Gotowe — stuknij „${iOS ? 'Zapisz' : 'Wyślij'}” jeszcze raz`, 'ok'); return true; } }
       }
-    } catch (e) { komunikat(e.message, 'x'); return; }
+    } catch (e) { komunikat(e.message, 'x'); return true; }
   }
+  return false;
+}
+const mozeUdostepnic = () => !!navigator.canShare && !!navigator.share;
+async function zapisz(rzeczy) {
+  // iPhone: zapis do Zdjęć i Plików jest tylko przez systemowe „Udostępnij”
+  if (iOS && mozeUdostepnic() && await udostepnijPliki(rzeczy)) return;
   // kilka plików naraz: na komputerze zapis do wybranego folderu (bez pytania przeglądarki o „wiele pobrań”)
   if (rzeczy.length > 1 && umieFolder()) return zapiszWiele(rzeczy);
   pobierzKolejno(rzeczy);
@@ -1017,6 +1024,7 @@ function menuRzeczy(r, poAkcji) {
     <div class="lista-op" style="margin-top:12px">
       ${tekst ? `<button class="op" data-m="kopiuj"><span class="znaczek">${ik('kopiuj')}</span><span class="t"><b>Kopiuj</b></span></button>` : ''}
       ${r.rodzaj === 'folder' && r.gotowy ? `<button class="op" data-m="folder"><span class="znaczek">${ik('pobierz')}</span><span class="t"><b>Pobierz folder</b><span>${opisFolderu(r)}${umieFolder() ? '' : ' · jako ZIP'}</span></span></button>` : ''}
+      ${r.rodzaj === 'plik' && !iOS && mozeUdostepnic() ? `<button class="op" data-m="wyslij-apl"><span class="znaczek">${ik('udostepnij')}</span><span class="t"><b>Wyślij do innej aplikacji</b><span>Gmail, Bluetooth, Dysk i inne</span></span></button>` : ''}
       ${r.rodzaj === 'plik' ? `<button class="op" data-m="zapisz"><span class="znaczek">${ik(iOS ? 'udostepnij' : 'pobierz')}</span><span class="t"><b>${iOS ? 'Zapisz lub udostępnij' : 'Pobierz'}</b><span>${rozmiar(el.reduce((a, x) => a + x.rozmiar, 0))}</span></span></button>` : ''}
       ${(r.rodzaj === 'plik' || (r.rodzaj === 'folder' && r.gotowy)) ? `<button class="op" data-m="link"><span class="znaczek">${ik('link')}</span><span class="t"><b>Udostępnij link</b><span>${r.linki ? `Aktywne linki: ${r.linki}` : 'Dla kogoś spoza domu, bez Łącznika'}</span></span></button>` : ''}
       ${el.length === 1 && mozeZgodna(r) ? (potrzebaZgodnej(r)
@@ -1031,6 +1039,7 @@ function menuRzeczy(r, poAkcji) {
     z._zamknij();
     if (m === 'kopiuj') kopiuj(tekst);
     if (m === 'zapisz') zapisz(el);
+    if (m === 'wyslij-apl') udostepnijPliki(el);
     if (m === 'folder') pobierzFolder(r);
     if (m === 'szyfruj') arkuszSzyfruj(el);
     if (m === 'link') arkuszLinku(el);

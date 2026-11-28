@@ -1,5 +1,5 @@
 // Łącznik — service worker: działanie offline powłoki, powiadomienia, menu „Udostępnij” (Android, Windows)
-const WERSJA = '1.3.1';
+const WERSJA = '1.3.2';
 const PAMIEC = 'lacznik-' + WERSJA;
 const SKRZYNKA = 'lacznik-udostepnione';
 const POWLOKA = ['./', 'index.html', 'css/app.css?v=' + WERSJA, 'js/app.js?v=' + WERSJA, 'manifest.webmanifest',
