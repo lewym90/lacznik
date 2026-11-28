@@ -1,5 +1,5 @@
 // Łącznik — aplikacja. Bez bibliotek.
-const WERSJA = '1.3.0';
+const WERSJA = '1.3.1';
 const API = (localStorage.getItem('lacznik.api') || 'https://188-68-247-201.sslip.io/lacznik-api').replace(/\/+$/, '');
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
@@ -775,7 +775,42 @@ async function zapisz(rzeczy) {
       }
     } catch (e) { komunikat(e.message, 'x'); return; }
   }
+  // kilka plików naraz: na komputerze zapis do wybranego folderu (bez pytania przeglądarki o „wiele pobrań”)
+  if (rzeczy.length > 1 && umieFolder()) return zapiszWiele(rzeczy);
+  pobierzKolejno(rzeczy);
+}
+async function pobierzKolejno(rzeczy) {
+  if (rzeczy.length > 1) komunikat('Jeśli przeglądarka zapyta o pobieranie wielu plików, kliknij „Zezwalaj”', 'pobierz', 5000);
   for (const r of rzeczy) { if (potrzebaZgodnej(r)) await pobierzZgodny(r); else pobierzLinkiem(r); await czekaj(400); }
+}
+async function wolnaNazwa(kat, nazwa) {
+  const m = /^(.*?)(\.[^.]+)?$/.exec(nazwa); let n = nazwa, i = 2;
+  for (;;) { try { await kat.getFileHandle(n); n = `${m[1]} (${i++})${m[2] || ''}`; } catch { return n; } }
+}
+async function zapiszWiele(rzeczy) {
+  let kat;
+  try { kat = await window.showDirectoryPicker({ id: 'lacznik', mode: 'readwrite', startIn: 'downloads' }); }
+  catch (e) { if (e.name === 'AbortError') return; return pobierzKolejno(rzeczy); }
+  const n = rzeczy.length, kom = komunikat(`Zapisuję 0 z ${n}`, 'pobierz', 0); let ile = 0;
+  const tekst = (t) => { const sp = kom.querySelector('span'); if (sp) sp.textContent = t; };
+  try {
+    for (const x of rzeczy) {
+      let zrodlo = url(x.plik), nazwa = x.nazwa;
+      if (potrzebaZgodnej(x)) {
+        try { const w = await wersjaZgodna(x, (st) => tekst(`Zapisuję ${ile + 1} z ${n} · przerabiam ${coPrzerabiam(x)} ${Math.round((st.postep || 0) * 100)}%`)); if (w) { zrodlo = w.url; nazwa = w.nazwa; } }
+        catch { /* zostaje oryginał */ }
+      }
+      const uchwyt = await kat.getFileHandle(await wolnaNazwa(kat, nazwa), { create: true });
+      const odp = await fetch(zrodlo); if (!odp.ok) throw new Error(`nie udało się pobrać ${x.nazwa}`);
+      await odp.body.pipeTo(await uchwyt.createWritable());
+      tekst(`Zapisuję ${++ile} z ${n}`);
+    }
+    kom.remove(); komunikat(`Zapisano ${n} ${odmiana(n, 'plik', 'pliki', 'plików')} w „${kat.name}”`, 'ok', 4000);
+  } catch (e) {
+    kom.remove();
+    if (e.name === 'NotAllowedError' || e.name === 'SecurityError') { komunikat('Brak zgody na zapis w tym miejscu. Pobieram pliki po kolei.', 'x', 4000); pobierzKolejno(rzeczy.slice(ile)); }
+    else komunikat(`Nie udało się zapisać: ${e.message}`, 'x', 5000);
+  }
 }
 
 // ---------- przeglądarka zdjęć i filmów ----------
